@@ -279,6 +279,25 @@
 8. Remember: `[10, 2, 1].sort()` gives `[1, 10, 2]`. Always use `(a, b) => a - b` `notes/`
 9. Write 3 lines of notes and commit `notes/`
 
+## Day 3 redo (from the Day 3 check-in - fixes, do before Day 4)
+1. Redo `forEach`: write 3 lines that prove `forEach` returns `undefined` and doesn't change the array; then the same with `map`. Add the notes to `js-ts/learn/03-arrays.md` `js-ts/`
+   - Input: `const nums = [1, 2, 3, 4]`
+   - Output: `nums.forEach(n => n * 2)` -> `undefined`, `nums` still `[1, 2, 3, 4]`; `nums.map(n => n * 2)` -> `[2, 4, 6, 8]`
+2. Trace `splice` on paper, then run it `js-ts/`
+   - Input: `const arr = [10, 20, 30, 40, 50]; const removed = arr.splice(1, 2);`
+   - Output: `removed` -> `[20, 30]`, `arr` -> `[10, 40, 50]`
+3. Fix `13_remove_duplicates.js`: return an array, print outside `js-ts/`
+   - Input: `[1, 2, 2, 3, 1, 4]` -> Output: `[ 1, 2, 3, 4 ]` (an array, not `Set(4) {...}`)
+4. Fix `14_filter_even.js`: return instead of print; `===` instead of `==` `js-ts/`
+5. Rewrite `15_group_names.js` with `reduce` returning a plain object (your check-in answer); fix the orders line to `acc + order.amount` `js-ts/`
+   - Input: `["Ravi", "Rahul", "Anil", "Arjun", "Sita"]` -> Output: `{ R: [ 'Ravi', 'Rahul' ], A: [ 'Anil', 'Arjun' ], S: [ 'Sita' ] }`
+   - Orders total -> `800`
+6. Add the destructuring swap to `03_swap_numbers.js` (Day 3 task 3) `js-ts/`
+   - Input: `a = 4`, `b = 8` -> Output: `8 4`
+7. Write the missing notes: `js-ts/learn/02-functions.md`, `02-switch.md`, `03-arrays.md` `js-ts/`
+8. Set `"chat.disableAIFeatures": true` back in `.vscode/settings.json` `setup`
+9. Commit and push (the phone app syncs from GitHub) `notes/`
+
 ## Day 4
 1. Learn classes, constructors, inheritance, getters `js-ts/`
 2. Learn closures and `this` `js-ts/`

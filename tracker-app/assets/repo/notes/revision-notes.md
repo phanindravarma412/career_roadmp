@@ -7,7 +7,7 @@ Read this before every Sunday check-in and before real interviews.
 
 ## Interview habits
 
-- **Answer every part of the question.** Before finishing, re-read the question: did I answer "what", "why" and "when"? (Day 1: skipped "when to use each", "why", and the print line until prompted.)
+- **Answer every part of the question.** Before finishing, re-read the question: did I answer "what", "why" and "when"? (Day 1: skipped "when to use each", "why", and the print line until prompted. Day 3: wrote the code for Q9/Q10 but skipped the "explain" half.)
 - **Give technical reasons, not general ones.** "Memory", "security", "coding standards" and "nobody uses it" are not reasons unless I can explain the actual problem. (Day 1, Day 2)
 - **Trace my actual code before predicting output.** Go line by line through the code on screen, not the general idea. (Day 2: FizzBuzz with `continue`, switch without `break`)
 
@@ -166,3 +166,66 @@ calculateDiscount2(500, 20); // 100
 **Off-by-one:** `for (let i = 0; i <= 5; i++)` runs **6** times (0-5). For exactly 1-5: `let i = 1; i <= 5`.
 
 **`continue` changes the trace:** in FizzBuzz, if the `% 3` check comes first and ends in `continue`, 15 prints only `Fizz` - the later checks never run. That's why the "both" check must come first.
+
+### `map` vs `filter` vs `forEach` (Day 3)
+
+| Method | Returns | Changes the original? | Use for |
+|---|---|---|---|
+| `map` | New array, same length | No | Transform every item (rendering lists in React) |
+| `filter` | New array, only items where the callback is true | No | Keep some items |
+| `forEach` | **`undefined`**, always | **No** (only if your callback assigns something) | Side effects: logging, pushing into another array |
+
+```js
+const nums = [1, 2, 3, 4];
+const c = nums.forEach(n => n * 2); // n * 2 is calculated and thrown away
+console.log(c);    // undefined
+console.log(nums); // [1, 2, 3, 4] - unchanged
+```
+
+### `reduce` (Day 3)
+
+- `arr.reduce((acc, item) => newAcc, initialValue)`. The accumulator is "the result so far".
+- Always pass the initial value: an empty array with no initial value throws `TypeError: Reduce of empty array with no initial value`.
+- Grouping example: after "Ravi", "Rahul" the accumulator is `{ R: ['Ravi', 'Rahul'] }`.
+
+### `slice` vs `splice` (Day 3)
+
+| | Arguments | Returns | Changes the original? |
+|---|---|---|---|
+| `slice(start, end)` | `end` not included | Copy of that part | No |
+| `splice(start, deleteCount, ...add)` | **how many** to remove, not an end index | The removed items | **Yes** |
+
+```js
+const arr = [10, 20, 30, 40, 50];
+arr.slice(1, 3);  // [20, 30]; arr unchanged
+arr.splice(1, 2); // removes 2 items from index 1 -> returns [20, 30]
+console.log(arr); // [10, 40, 50]
+```
+
+### `sort` (Day 3)
+
+- Without a compare function, `sort` turns items into **strings** and compares character by character: `[10, 2, 1, 25].sort()` -> `[1, 10, 2, 25]`.
+- Ascending: `(a, b) => a - b`. Descending: `(a, b) => b - a`.
+- `sort` changes the original array (and returns it). `toSorted()` returns a new one.
+
+### Object vs `Map` vs `Set` (Day 3)
+
+- Object keys are strings (or symbols): `obj[1]` and `obj["1"]` are the same key.
+- `Map` keys can be any type (`1` and `"1"` are different), it has `size`, `get`, `set`, `has`, `delete`, keeps insertion order and works with `for...of`.
+- `Set` removes duplicate **primitives**. Objects are compared by **reference**: `new Set([{ id: 1 }, { id: 1 }]).size` is `2`, because each `{ }` is a new object.
+- Unique array: `[...new Set(arr)]`.
+
+### Destructuring and spread (Day 3)
+
+```js
+const user = { name: "Ravi", city: "Hyderabad" };
+const { name, age = 25, city: town } = user;
+// city: town -> read user.city into a NEW variable called town
+console.log(town);      // Hyderabad
+console.log(user.city); // Hyderabad - the object is not changed
+console.log(city);      // ReferenceError: no variable named city was declared
+```
+
+- Swap: `[a, b] = [b, a];`
+- Spread `{ ...obj }` is a **shallow** copy: top-level values are copied, nested objects are shared. Deep copy: `structuredClone(obj)`.
+- Chaining order matters: filter first, then transform. If you `map` to amounts first, fields like `status` are gone.
