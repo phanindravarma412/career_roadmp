@@ -1,14 +1,24 @@
 function groupNames(arr){
-    const resultMap = new Map();
-    for(let i=0; i<arr.length; i++){
-        if(resultMap.has(arr[i][0])){
-            resultMap.set(arr[i][0], [...resultMap.get(arr[i][0]), arr[i]]);
-        }else{
-            resultMap.set(arr[i][0], [arr[i]]);
-        }
-    }
+    // const resultMap = new Map();
+    // for(let i=0; i<arr.length; i++){
+    //     if(resultMap.has(arr[i][0])){
+    //         resultMap.set(arr[i][0], [...resultMap.get(arr[i][0]), arr[i]]);
+    //     }else{
+    //         resultMap.set(arr[i][0], [arr[i]]);
+    //     }
+    // }
 
-    console.log(resultMap);
+    // console.log(resultMap);
+
+    return arr.reduce((acc, userName) => {
+        const firstLetter = userName[0];
+        if(!acc[firstLetter]){
+            acc[firstLetter] = [];
+        }
+        acc[firstLetter].push(userName);
+
+        return acc;
+    }, {})
 }
 
 groupNames(["Ravi", "Rahul", "Anil", "Arjun", "Sita"]);

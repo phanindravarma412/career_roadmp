@@ -1,6 +1,7 @@
 function filterEven(arr){
-    const evenArr = arr.filter((num) => num%2 == 0);
-    console.log(evenArr);
+    const evenArr = arr.filter((num) => num%2 === 0);
+    return evenArr;
 }
 
-filterEven([1, 2, 3, 4, 5, 6]);
+const result = filterEven([1, 2, 3, 4, 5, 6]);
+console.log(result);

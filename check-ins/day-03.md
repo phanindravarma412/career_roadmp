@@ -60,3 +60,19 @@
 - `forEach` returns `undefined`, doesn't mutate by itself (2)
 - `splice(start, deleteCount)` tracing (3)
 - Destructuring rename `{ city: town }` (3)
+
+## Day 3 redo review - 2026-12-10
+
+| Redo task | Status |
+|---|---|
+| 1. `forEach` vs `map` proof + `js-ts/learn/03-arrays.md` | Not found - no notes file |
+| 2. Trace `splice` | No file to check (re-tested in the Day 4 check-in) |
+| 3. `13_remove_duplicates.js` returns an array | **Not fixed** - returns the `Set`, prints `Set(4) { 1, 2, 3, 4 }`. Needs `return [...new Set(arr)];` |
+| 4. `14_filter_even.js` return + `===` | Half done - `===` fixed, still prints inside the function |
+| 5. `15_group_names.js` with `reduce` + orders fix | Done - returns `{ R: [...], A: [...], S: [...] }`, orders total is `800`. Nothing is printed, though: add `console.log` for both results and delete the old commented-out Map code |
+| 6. Destructuring swap in `03_swap_numbers.js` | Done - prints `4 8` then `8 4` |
+| 7. Notes `02-functions.md`, `02-switch.md`, `03-arrays.md` | **Not done** (third time on the list) |
+| 8. `chat.disableAIFeatures: true` | Done |
+| 9. Commit and push | Redo changes not committed yet |
+
+**Decision:** Start Day 4 after the three small code fixes (13, 14, 15 printing). Write the three notes files before the Day 4 check-in - they're due now.
