@@ -337,6 +337,24 @@
 9. Write `js-ts/learn/04-oop.md`: each OOP idea in one line, plus which of today's classes shows it `js-ts/`
 10. Write 3 lines of notes and commit `notes/`
 
+## Day 4 redo (from the Day 4 check-in - fixes, do before Day 5)
+1. Fix `16_basic_classes.js`: rename `toJson` to `toJSON`; use `phone` instead of `phoneNumber` everywhere; print `contact2 instanceof Contact` `js-ts/`
+   - Input: `Contact.fromJSON({ name: "Sita", phone: "9123456780", email: "sita@mail.com" })`
+   - Output: `Contact { name: 'Sita', phone: '9123456780', email: 'sita@mail.com' }` (no `undefined`), then `true`
+   - `JSON.stringify(contact)` -> `{"name":"Ravi","phone":"9876543210","email":"ravi@mail.com"}`
+2. Fix `17_shapes.js`: round with `.toFixed(2)`; error message `area() not implemented` `js-ts/`
+   - Output: `Circle area: 153.94`, `Rectangle area: 20`
+3. Fix `18_bankaccount.js`: check for a positive amount before the balance in `withdraw` `js-ts/`
+   - `acc.withdraw(-50)` -> `Error: Amount must be positive` (not "Insufficient balance")
+4. Add `js-ts/programs/package.json` with `{ "type": "module" }`; run `17_shapes.js` and check the `MODULE_TYPELESS_PACKAGE_JSON` warning is gone `js-ts/`
+5. Predict, then run: strict vs sloppy mode `js-ts/`
+   - Run `18_bankaccount.js` as is: `acc.balance = 99999` fails silently
+   - Copy it to `18b_bankaccount.mjs` and run: the same line throws `TypeError: Cannot set property balance ... which has only a getter`
+   - Add `console.log(acc.#balance)` at the end: `SyntaxError` before anything prints, not even `1500`
+6. Write `js-ts/learn/04-oop.md` (Day 4 task 9), with three extra lines: `_` vs `#`; when to use `static` (does it need `this`?); strict mode is decided by where the code is written `js-ts/`
+7. Write the overdue Day 3 notes: `js-ts/learn/02-functions.md`, `02-switch.md`, `03-arrays.md` `js-ts/`
+8. Commit and push `notes/`
+
 ## Day 5
 1. Learn scope: global, function and block scope; the scope chain (an inner function can read outer variables, not the other way round) `js-ts/`
 2. Learn hoisting `js-ts/`
