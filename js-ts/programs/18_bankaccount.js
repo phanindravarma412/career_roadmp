@@ -19,8 +19,13 @@ class BankAccount{
     }
 
     withdraw(amount){
+        if(amount < 0){
+            console.log('Amount must be positive');
+            return;
+        }
         if(amount > 0 && amount <= this.#balance){
             this.#balance = this.#balance - amount;
+            return;
         }else{
             console.log('Error: Insufficient balance');
         }
@@ -32,6 +37,7 @@ const acc = new BankAccount("Ravi", 1000);
 acc.deposit(500);
 console.log(acc.balance);
 acc.withdraw(2000);
+acc.withdraw
 acc.deposit(-100);
 acc.balance = 99999;
 

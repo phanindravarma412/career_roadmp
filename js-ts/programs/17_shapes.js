@@ -1,6 +1,6 @@
 export class Shape{
     area(){
-        throw new Error('area() is not implemented');
+        throw new Error('area() not implemented');
     }
 }
 
@@ -23,7 +23,7 @@ export class Rectangle extends Shape{
     }
 
     area(){
-        return this.length * this.width;
+        return (this.length * this.width).toFixed(2);
     }
 }
 

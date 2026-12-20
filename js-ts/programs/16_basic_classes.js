@@ -1,26 +1,26 @@
 class Contact{
-    constructor(name, phoneNumber, email){
+    constructor(name, phone, email){
         this.name = name;
-        this.phoneNumber = phoneNumber;
+        this.phone = phone;
         this.email = email;
     }
 
-    toJson(){
+    toJSON(){
         return {
             name: this.name,
-            phoneNumber: this.phoneNumber,
+            phone: this.phone,
             email: this.email
         }
     }
 
     static fromJSON(obj){
-        return new Contact(obj.name, obj.phoneNumber, obj.email);
+        return new Contact(obj.name, obj.phone, obj.email);
     }
 }
 
 const contact = new Contact("Ravi", "9876543210", "ravi@mail.com");
 
-console.log(contact.toJson());
+console.log(contact.toJSON());
 
-const contact2 = Contact.fromJSON({ name: "Sita", phoneNumber: "9123456780", email: "sita@mail.com" });
+const contact2 = Contact.fromJSON({ name: "Sita", phone: "9123456780", email: "sita@mail.com" });
 console.log(contact2);
