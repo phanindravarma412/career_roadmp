@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roadmap_tracker/main.dart';
 import 'package:roadmap_tracker/models/plan.dart';
 import 'package:roadmap_tracker/models/progress_log.dart';
+import 'package:roadmap_tracker/screens/learn_screen.dart';
 import 'package:roadmap_tracker/screens/progress_screen.dart';
 import 'package:roadmap_tracker/services/repo_sync.dart';
 import 'package:roadmap_tracker/state/app_state.dart';
@@ -49,7 +50,7 @@ void main() {
     expect(find.text('Day 2 redo'), findsOneWidget);
   });
 
-  testWidgets('today, plan, progress and guides tabs render', (tester) async {
+  testWidgets('today, plan, progress and learn tabs render', (tester) async {
     phone(tester);
     final state = await makeState(onboarded: true);
     await tester.pumpWidget(RoadmapApp(state: state));
@@ -58,8 +59,7 @@ void main() {
     // Today
     expect(find.text('Day 2 redo'), findsOneWidget);
     expect(find.textContaining('behind schedule'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('Up next: Day 3'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.textContaining('Up next: Day 3'), findsOneWidget);
 
     // Plan
@@ -89,8 +89,17 @@ void main() {
     expect(find.text('Badges'), findsOneWidget);
     await tester.pumpAndSettle();
 
-    // Guides
-    await tester.tap(find.text('Guides'));
+    // Learn: guides are one level down
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Preparation guides'),
+      300,
+      scrollable: find.descendant(of: find.byType(LearnScreen), matching: find.byType(Scrollable)).first,
+    );
+    await tester.ensureVisible(find.text('Preparation guides'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preparation guides'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('How to prepare for DSA'));
     await tester.pumpAndSettle();
@@ -138,11 +147,11 @@ void main() {
 
     // Latest review card on Today (below the task list).
     await tester.scrollUntilVisible(
-      find.text('Latest review: Day 2 re-test'),
+      find.text('Latest review: Day 5'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Latest review: Day 2 re-test'), findsOneWidget);
+    expect(find.text('Latest review: Day 5'), findsOneWidget);
 
     await tester.tap(find.text('Reviews'));
     await tester.pumpAndSettle();
@@ -165,5 +174,50 @@ void main() {
     expect(find.text('Interview habits', findRichText: true), findsOneWidget);
     await tester.drag(find.byType(ListView).last, const Offset(0, -6000));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('learn tab lists notes and opens one with contents and highlighting', (tester) async {
+    phone(tester);
+    final state = await makeState(onboarded: true);
+    await tester.pumpWidget(RoadmapApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    expect(find.text('JAVASCRIPT / TYPESCRIPT NOTES (7)'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Classes and OOP'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classes and OOP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Classes and new', findRichText: true), findsOneWidget);
+
+    // Contents sheet jumps to the mistakes section, which sits in a callout.
+    await tester.tap(find.byTooltip('Contents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('My mistakes (Day 4 and 5 check-ins)')));
+    await tester.pumpAndSettle();
+    expect(find.text('My mistakes (Day 4 and 5 check-ins)', findRichText: true).hitTestable(), findsOneWidget);
+
+    // Bigger text is remembered.
+    await tester.tap(find.byTooltip('Larger text'));
+    await tester.pumpAndSettle();
+    expect(state.notesTextScale, closeTo(1.1, 0.001));
+
+    // Every note renders without layout errors, tables and code included.
+    for (final title in ['Variables, types, operators', 'Scope, hoisting, closures, this', 'Arrays, objects, Map, Set, destructuring, spread']) {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final list = find.descendant(of: find.byType(LearnScreen), matching: find.byType(Scrollable)).first;
+      await tester.drag(list, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(title), 200, scrollable: list);
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -8000));
+      await tester.pumpAndSettle();
+    }
   });
 }

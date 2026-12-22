@@ -1,14 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'code_highlight.dart';
 import 'common.dart';
 
 /// Phone-friendly renderer for the repo's markdown: headings, lists, code
 /// blocks, quotes and tables. Wide tables (4+ columns, like the check-in
 /// question tables) become one card per row.
+///
+/// With [notes] (the Learn tab): tables keep their columns and scroll
+/// sideways, and "My mistakes" / "Interview" sections are highlighted.
 class MarkdownView extends StatelessWidget {
-  const MarkdownView({super.key, required this.markdown, this.skipFirstHeading = false});
+  const MarkdownView({
+    super.key,
+    required this.markdown,
+    this.skipFirstHeading = false,
+    this.notes = false,
+    this.sectionKeys,
+  });
 
   final String markdown;
+  final bool notes;
+
+  /// One key per `## ` heading, in order, so a contents list can jump to it.
+  final List<GlobalKey>? sectionKeys;
 
   /// Skip the `# Title` line when the screen's app bar already shows it.
   final bool skipFirstHeading;
@@ -27,6 +42,19 @@ class MarkdownView extends StatelessWidget {
     final out = <Widget>[];
     final lines = markdown.split('\n');
     var skippedHeading = !skipFirstHeading;
+    var section = 0;
+
+    // Widgets of an open highlighted section, flushed at the next heading of
+    // the same or a higher level.
+    List<Widget>? callout;
+    var calloutLevel = 0;
+    var calloutWarn = false;
+    void add(Widget w) => (callout ?? out).add(w);
+    void flush() {
+      if (callout == null) return;
+      out.add(_Callout(warn: calloutWarn, children: callout!));
+      callout = null;
+    }
 
     var i = 0;
     while (i < lines.length) {
@@ -35,6 +63,7 @@ class MarkdownView extends StatelessWidget {
 
       // Code fence.
       if (trimmed.startsWith('```')) {
+        final language = trimmed.substring(3).trim();
         final code = <String>[];
         i++;
         while (i < lines.length && !lines[i].trimLeft().startsWith('```')) {
@@ -42,7 +71,7 @@ class MarkdownView extends StatelessWidget {
           i++;
         }
         i++; // closing fence
-        out.add(_CodeBlock(code.join('\n')));
+        add(_CodeBlock(code.join('\n'), language: language));
         continue;
       }
 
@@ -57,18 +86,18 @@ class MarkdownView extends StatelessWidget {
           }
           i++;
         }
-        if (rows.isNotEmpty) out.add(_Table(rows));
+        if (rows.isNotEmpty) add(notes ? _ScrollTable(rows) : _Table(rows));
         continue;
       }
 
       i++;
 
       if (trimmed.isEmpty) {
-        out.add(const SizedBox(height: 6));
+        add(const SizedBox(height: 6));
         continue;
       }
       if (trimmed == '---') {
-        out.add(const Divider(height: 24));
+        add(const Divider(height: 24));
         continue;
       }
 
@@ -84,17 +113,32 @@ class MarkdownView extends StatelessWidget {
           2 => theme.textTheme.titleLarge,
           _ => theme.textTheme.titleMedium,
         };
-        out.add(
-          Padding(
-            padding: EdgeInsets.only(top: level <= 2 ? 16 : 12, bottom: 4),
-            child: RichLine(heading[2]!, style: style?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface)),
-          ),
+        final text = heading[2]!;
+        if (callout != null && level <= calloutLevel) flush();
+        final lower = text.toLowerCase();
+        final startsCallout = notes && callout == null && (lower.contains('mistake') || lower.contains('interview'));
+        Widget w = Padding(
+          padding: EdgeInsets.only(top: startsCallout ? 0 : (level <= 2 ? 16 : 12), bottom: 4),
+          child: RichLine(text, style: style?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface)),
         );
+        final keys = sectionKeys;
+        if (level == 2 && keys != null && section < keys.length) {
+          w = KeyedSubtree(key: keys[section++], child: w);
+        }
+        if (startsCallout) {
+          // Space above the box; the heading (and its jump key) sits inside it.
+          out.add(const SizedBox(height: 14));
+          callout = [w];
+          calloutLevel = level;
+          calloutWarn = lower.contains('mistake');
+        } else {
+          add(w);
+        }
         continue;
       }
 
       if (trimmed.startsWith('> ')) {
-        out.add(
+        add(
           Container(
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
@@ -111,22 +155,46 @@ class MarkdownView extends StatelessWidget {
       final indent = line.length - trimmed.length;
       final numbered = RegExp(r'^(\d+)\.\s+(.*)$').firstMatch(trimmed);
       if (numbered != null) {
-        out.add(_Bullet(text: numbered[2]!, marker: '${numbered[1]}.', indent: indent));
+        add(_Bullet(text: numbered[2]!, marker: '${numbered[1]}.', indent: indent));
         continue;
       }
       if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-        out.add(_Bullet(text: trimmed.substring(2), indent: indent));
+        add(_Bullet(text: trimmed.substring(2), indent: indent));
         continue;
       }
 
-      out.add(
+      add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: RichLine(trimmed, style: TextStyle(fontSize: 14.5, height: 1.45, color: scheme.onSurface)),
         ),
       );
     }
+    flush();
     return out;
+  }
+}
+
+/// Tinted box around a "My mistakes" (red) or "Interview" (blue) section.
+class _Callout extends StatelessWidget {
+  const _Callout({required this.warn, required this.children});
+  final bool warn;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = warn ? scheme.error : scheme.primary;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border(left: BorderSide(color: color, width: 4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
   }
 }
 
@@ -158,24 +226,114 @@ class _Bullet extends StatelessWidget {
 }
 
 class _CodeBlock extends StatelessWidget {
-  const _CodeBlock(this.code);
+  const _CodeBlock(this.code, {this.language = ''});
   final String code;
+  final String language;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final base = TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.45, color: scheme.onSurface);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(12),
-        child: Text(
-          code,
-          style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.45, color: scheme.onSurface),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 2, 0),
+            child: Row(
+              children: [
+                Text(
+                  language.isEmpty ? 'code' : language,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Copy',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 17,
+                  icon: Icon(Icons.copy_rounded, color: scheme.onSurfaceVariant),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Code copied'), duration: Duration(seconds: 1)),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Text.rich(CodeHighlighter(theme.brightness).highlight(code, base)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A real table for notes: columns keep their width and the table scrolls
+/// sideways on a narrow screen.
+class _ScrollTable extends StatelessWidget {
+  const _ScrollTable(this.rows);
+  final List<List<String>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final cols = rows.map((r) => r.length).reduce((a, b) => a > b ? a : b);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: Table(
+              defaultColumnWidth: const MaxColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(90)),
+              columnWidths: {
+                for (var c = 0; c < cols; c++)
+                  c: const MinColumnWidth(IntrinsicColumnWidth(), FixedColumnWidth(230)),
+              },
+              border: TableBorder(horizontalInside: BorderSide(color: scheme.outlineVariant, width: 0.6)),
+              defaultVerticalAlignment: TableCellVerticalAlignment.top,
+              children: [
+                for (var r = 0; r < rows.length; r++)
+                  TableRow(
+                    decoration: BoxDecoration(color: r == 0 ? scheme.surfaceContainerHighest : null),
+                    children: [
+                      for (var c = 0; c < cols; c++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          child: RichLine(
+                            c < rows[r].length ? rows[r][c] : '',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.35,
+                              fontWeight: r == 0 ? FontWeight.w700 : null,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

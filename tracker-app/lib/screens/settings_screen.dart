@@ -109,6 +109,32 @@ class SettingsScreen extends StatelessWidget {
               }
             },
           ),
+          _Header('Progress on GitHub'),
+          ListTile(
+            leading: Icon(
+              state.githubToken == null ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
+              color: state.progressError != null ? scheme.error : null,
+            ),
+            title: Text(state.githubToken == null ? 'Connect a GitHub token' : 'Token connected'),
+            subtitle: Text(_progressStatus(state)),
+            trailing: state.progressSaving
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
+                : null,
+            onTap: () => _editToken(context, state),
+          ),
+          if (state.githubToken != null)
+            ListTile(
+              leading: const Icon(Icons.cloud_upload_outlined),
+              title: const Text('Save progress now'),
+              subtitle: const Text('Also happens a few seconds after each tick'),
+              onTap: () async {
+                await state.syncNow();
+                await state.pushProgress();
+                messenger.showSnackBar(
+                  SnackBar(content: Text(state.progressError ?? 'Progress is saved on GitHub.')),
+                );
+              },
+            ),
           _Header('Schedule'),
           ListTile(
             leading: const Icon(Icons.event_rounded),
@@ -164,7 +190,11 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.copy_rounded),
             title: const Text('Copy backup'),
-            subtitle: const Text('Progress lives only on this phone. Paste the backup somewhere safe.'),
+            subtitle: Text(
+              state.githubToken == null
+                  ? 'Progress is not on GitHub yet. Paste the backup somewhere safe.'
+                  : 'Progress is also saved on GitHub. This is an extra copy.',
+            ),
             onTap: () async {
               await Clipboard.setData(ClipboardData(text: state.exportBackup()));
               messenger.showSnackBar(const SnackBar(content: Text('Backup copied to clipboard.')));
@@ -193,7 +223,12 @@ class SettingsScreen extends StatelessWidget {
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('Reset all progress?'),
-                  content: const Text('Every ticked task and your streak history will be cleared. This cannot be undone.'),
+                  content: Text(
+                    state.githubToken == null
+                        ? 'Every ticked task and your streak history will be cleared. This cannot be undone.'
+                        : 'Every ticked task and your streak history will be cleared here and on GitHub. '
+                              'Old versions stay in the repo\'s git history.',
+                  ),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
                     FilledButton(
@@ -220,6 +255,53 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+String _progressStatus(AppState state) {
+  if (state.progressError != null) return state.progressError!;
+  if (state.githubToken == null) {
+    return 'Progress is read from GitHub, but ticks stay on this phone until you add a token.';
+  }
+  if (state.progressSaving) return 'Saving...';
+  if (state.hasUnsavedProgress) return 'Changes waiting to be saved';
+  final at = state.progressSavedAt;
+  return at == null ? 'Ticks save to progress/progress.json' : 'Saved ${timeAgo(at, DateTime.now())}';
+}
+
+Future<void> _editToken(BuildContext context, AppState state) async {
+  final ctrl = TextEditingController();
+  final result = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('GitHub token'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Fine-grained token with access to only ${state.repo}, '
+            'permission "Contents: Read and write". It is stored on this phone only.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          TextField(
+            controller: ctrl,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(labelText: 'github_pat_...'),
+          ),
+        ],
+      ),
+      actions: [
+        if (state.githubToken != null)
+          TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Remove')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, ctrl.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  if (result == null) return;
+  await state.setGithubToken(result);
 }
 
 class _Header extends StatelessWidget {

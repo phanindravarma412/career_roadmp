@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide Badge;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +9,7 @@ import '../logic/gamification.dart';
 import '../models/docs.dart';
 import '../models/plan.dart';
 import '../models/progress_log.dart';
+import '../services/progress_sync.dart';
 import '../services/reminders.dart';
 import '../services/repo_sync.dart';
 
@@ -28,10 +31,12 @@ class AppState extends ChangeNotifier {
     RepoSnapshot? snapshot,
     Reminders? reminders,
     GitHubSync? sync,
+    ProgressClient? progressClient,
     DateTime Function()? clock,
   }) : _prefs = prefs,
        _reminders = reminders,
        _sync = sync,
+       _progress = progressClient,
        _clock = clock ?? DateTime.now,
        snapshot = snapshot ?? RepoSnapshot(files: {}) {
     _load();
@@ -44,6 +49,7 @@ class AppState extends ChangeNotifier {
     required SharedPreferences prefs,
     Reminders? reminders,
     GitHubSync? sync,
+    ProgressClient? progressClient,
     DateTime Function()? clock,
   }) => AppState(
     plan: Plan.parse(snap.plan),
@@ -52,6 +58,7 @@ class AppState extends ChangeNotifier {
     prefs: prefs,
     reminders: reminders,
     sync: sync,
+    progressClient: progressClient,
     clock: clock,
   );
 
@@ -62,6 +69,7 @@ class AppState extends ChangeNotifier {
   final SharedPreferences _prefs;
   final Reminders? _reminders;
   final GitHubSync? _sync;
+  final ProgressClient? _progress;
   final DateTime Function() _clock;
 
   static const defaultRepo = 'phanindravarma412/career_roadmp';
@@ -76,6 +84,21 @@ class AppState extends ChangeNotifier {
   DateTime? _lastAttempt;
 
   String? get revisionNotes => snapshot.files[RepoSnapshot.revisionPath];
+
+  /// `path -> markdown` for every `<subject>/learn/*.md` note.
+  Map<String, String> get learnNotes => {
+    for (final e in snapshot.files.entries)
+      if (e.key.contains('/learn/') && e.key.endsWith('.md')) e.key: e.value,
+  };
+
+  static const _kNotesScale = 'notesTextScale';
+  late double notesTextScale;
+
+  Future<void> setNotesTextScale(double v) async {
+    notesTextScale = v.clamp(0.8, 1.6);
+    await _prefs.setDouble(_kNotesScale, notesTextScale);
+    notifyListeners();
+  }
 
   static const _kDone = 'done';
   static const _kStart = 'startDate';
@@ -112,6 +135,11 @@ class AppState extends ChangeNotifier {
     reminderMinutes = _prefs.getInt(_kReminderMinutes) ?? 20 * 60;
     repo = _prefs.getString(_kRepo) ?? defaultRepo;
     branch = _prefs.getString(_kBranch) ?? defaultBranch;
+    notesTextScale = _prefs.getDouble(_kNotesScale) ?? 1.0;
+    githubToken = _prefs.getString(_kToken);
+    _dirty = _prefs.getBool(_kDirty) ?? false;
+    final base = _prefs.getString(_kBase);
+    _base = base == null ? null : ProgressData.tryParse(base)?.done;
   }
 
   // ---------------------------------------------------------------- sync
@@ -129,11 +157,12 @@ class AppState extends ChangeNotifier {
     syncing = true;
     notifyListeners();
     try {
-      final next = await sync.fetch(repo: repo, branch: branch, current: snapshot);
+      final next = await sync.fetch(repo: repo, branch: branch, current: snapshot, token: githubToken);
       final changed = next.commit != snapshot.commit;
       applySnapshot(next);
       await ContentStore.saveCache(_prefs, next);
       syncError = null;
+      await _reconcileProgress();
       return changed ? SyncOutcome.updated : SyncOutcome.unchanged;
     } catch (e) {
       syncError = e is SyncException ? e.message : 'Sync failed';
@@ -165,8 +194,183 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A local change to progress: store it and queue a save to GitHub.
   Future<void> _save() async {
-    await _prefs.setString(_kDone, jsonEncode(_done));
+    await _persistDone();
+    await _markDirty();
+  }
+
+  Future<void> _persistDone() => _prefs.setString(_kDone, jsonEncode(_done));
+
+  // ---------------------------------------------------------------- progress on GitHub
+
+  static const _kToken = 'githubToken';
+  static const _kBase = 'progressBase';
+  static const _kDirty = 'progressDirty';
+
+  /// Fine-grained token with Contents read/write on [repo]. Without it,
+  /// progress is still read from GitHub but ticks stay on this phone.
+  String? githubToken;
+
+  /// Ticks as of the last time this phone and GitHub agreed.
+  Map<String, String>? _base;
+
+  /// Local changes not saved to GitHub yet.
+  bool _dirty = false;
+  bool get hasUnsavedProgress => _dirty;
+  bool progressSaving = false;
+  String? progressError;
+  DateTime? progressSavedAt;
+  Timer? _pushTimer;
+
+  Future<void> setGithubToken(String? token) async {
+    final t = token?.trim();
+    githubToken = (t == null || t.isEmpty) ? null : t;
+    if (githubToken == null) {
+      await _prefs.remove(_kToken);
+    } else {
+      await _prefs.setString(_kToken, githubToken!);
+    }
+    progressError = null;
+    notifyListeners();
+    if (githubToken != null) await syncNow();
+  }
+
+  Future<void> _markDirty() async {
+    _dirty = true;
+    await _prefs.setBool(_kDirty, true);
+    if (githubToken != null && _progress != null) {
+      _pushTimer?.cancel();
+      _pushTimer = Timer(const Duration(seconds: 3), pushProgress);
+    }
+  }
+
+  Future<void> _setBase(Map<String, String> done) async {
+    _base = Map.of(done);
+    await _prefs.setString(_kBase, ProgressData(done: _base!).encode());
+  }
+
+  /// Takes GitHub's progress as-is (no local changes to keep).
+  Future<void> _adopt(ProgressData remote) async {
+    _done
+      ..clear()
+      ..addAll(remote.done);
+    await _persistDone();
+    final start = DateTime.tryParse(remote.startDate ?? '');
+    if (start != null && dateOnly(start) != startDate) {
+      startDate = dateOnly(start);
+      await _prefs.setString(_kStart, _iso(startDate));
+    }
+    if (remote.goal != null && remote.goal!.trim().isNotEmpty && remote.goal != goal) {
+      goal = remote.goal!;
+      await _prefs.setString(_kGoal, goal);
+    }
+    await _setBase(remote.done);
+    _dirty = false;
+    await _prefs.setBool(_kDirty, false);
+  }
+
+  /// After a sync: bring in progress pushed from elsewhere, keep local ticks.
+  Future<void> _reconcileProgress() async {
+    final remote = ProgressData.tryParse(snapshot.files[RepoSnapshot.progressPath]);
+    if (remote == null) {
+      // No file on GitHub yet: the first save creates it.
+      if (_done.isNotEmpty && !_dirty) await _markDirty();
+    } else if (_base == null) {
+      // First sync on this phone: union, so nothing on either side is lost.
+      final merged = mergeDone(base: null, local: _done, remote: remote.done);
+      final hadExtra = !mapEquals(merged, remote.done);
+      await _adopt(remote);
+      if (hadExtra) {
+        _done
+          ..clear()
+          ..addAll(merged);
+        await _save();
+      }
+    } else if (!_dirty) {
+      await _adopt(remote);
+    } else {
+      _replaceDone(mergeDone(base: _base, local: _done, remote: remote.done));
+      await _persistDone();
+      await _setBase(remote.done);
+    }
+    notifyListeners();
+    _refreshReminders();
+    await pushProgress();
+  }
+
+  void _replaceDone(Map<String, String> next) {
+    _done
+      ..clear()
+      ..addAll(next);
+  }
+
+  /// Saves local ticks to `progress/progress.json`, merging with whatever is
+  /// on GitHub now. Retries when the file changed under us.
+  Future<void> pushProgress() async {
+    _pushTimer?.cancel();
+    final client = _progress;
+    final token = githubToken;
+    if (client == null || token == null || !_dirty || progressSaving) return;
+    progressSaving = true;
+    notifyListeners();
+    try {
+      for (var attempt = 0; ; attempt++) {
+        final sent = Map<String, String>.of(_done);
+        final remote = await client.read(repo: repo, branch: branch, token: token);
+        final remoteData = ProgressData.tryParse(remote.text);
+        final merged = remoteData == null ? sent : mergeDone(base: _base, local: sent, remote: remoteData.done);
+        final text = ProgressData(done: merged, startDate: _iso(startDate), goal: goal).encode();
+        if (text != remote.text) {
+          try {
+            await client.write(
+              repo: repo,
+              branch: branch,
+              token: token,
+              text: text,
+              sha: remote.sha,
+              message: _commitMessage(remoteData?.done ?? {}, merged),
+            );
+          } on ProgressConflict {
+            if (attempt < 2) continue;
+            rethrow;
+          }
+        }
+        // Ticks made while saving are kept and saved next round.
+        final changedMeanwhile = !mapEquals(_done, sent);
+        _replaceDone(changedMeanwhile ? mergeDone(base: sent, local: _done, remote: merged) : merged);
+        await _persistDone();
+        await _setBase(merged);
+        _dirty = changedMeanwhile;
+        await _prefs.setBool(_kDirty, _dirty);
+        progressSavedAt = _clock();
+        progressError = null;
+        if (changedMeanwhile) _pushTimer = Timer(const Duration(seconds: 1), pushProgress);
+        break;
+      }
+    } on ProgressConflict {
+      progressError = 'Progress changed on GitHub while saving. Will retry on the next sync.';
+    } on SyncException catch (e) {
+      progressError = e.message;
+    } catch (_) {
+      progressError = 'Could not save progress to GitHub';
+    } finally {
+      progressSaving = false;
+      notifyListeners();
+    }
+  }
+
+  String _commitMessage(Map<String, String> before, Map<String, String> after) {
+    final added = after.keys.where((k) => !before.containsKey(k)).length;
+    final removed = before.keys.where((k) => !after.containsKey(k)).length;
+    final parts = [if (added > 0) '+$added', if (removed > 0) '-$removed'];
+    return 'Progress from phone: ${parts.isEmpty ? 'update' : parts.join(' ')} task${added + removed == 1 ? '' : 's'}';
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    super.dispose();
   }
 
   String _iso(DateTime d) =>
@@ -321,6 +525,7 @@ class AppState extends ChangeNotifier {
   Future<void> setStartDate(DateTime d) async {
     startDate = dateOnly(d);
     await _prefs.setString(_kStart, _iso(startDate));
+    await _markDirty();
     notifyListeners();
   }
 
@@ -466,6 +671,7 @@ class AppState extends ChangeNotifier {
   Future<void> setGoal(String value) async {
     goal = value.trim().isEmpty ? defaultGoal : value.trim();
     await _prefs.setString(_kGoal, goal);
+    await _markDirty();
     notifyListeners();
   }
 

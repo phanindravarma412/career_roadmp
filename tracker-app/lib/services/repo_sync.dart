@@ -11,6 +11,7 @@ class RepoSnapshot {
     this.blobShas = const {},
     this.commit,
     this.syncedAt,
+    this.filterVersion = currentFilterVersion,
   });
 
   /// path -> markdown, e.g. `plan/daily-plan.md`, `check-ins/day-02.md`.
@@ -23,9 +24,18 @@ class RepoSnapshot {
   final String? commit;
   final DateTime? syncedAt;
 
+  /// Which [isWanted] rules the files were fetched with. When the rules grow
+  /// (v2 added notes and progress), an older cache is re-downloaded once.
+  final int filterVersion;
+  static const currentFilterVersion = 2;
+
   static const planPath = 'plan/daily-plan.md';
   static const logPath = 'plan/progress-log.md';
   static const revisionPath = 'notes/revision-notes.md';
+  static const progressPath = 'progress/progress.json';
+
+  /// `js-ts/learn/03-arrays.md`, `dart/learn/01-basics.md`, ...
+  static final _learnRe = RegExp(r'^[^/]+/learn/[^/]+\.md$');
 
   String get plan => files[planPath] ?? '';
   String get log => files[logPath] ?? '';
@@ -35,6 +45,8 @@ class RepoSnapshot {
       path == planPath ||
       path == logPath ||
       path == revisionPath ||
+      path == progressPath ||
+      _learnRe.hasMatch(path) ||
       (path.startsWith('check-ins/') &&
           path.endsWith('.md') &&
           !path.substring('check-ins/'.length).startsWith('_') &&
@@ -45,6 +57,7 @@ class RepoSnapshot {
     'blobShas': blobShas,
     'commit': commit,
     'syncedAt': syncedAt?.toIso8601String(),
+    'filterVersion': filterVersion,
   };
 
   factory RepoSnapshot.fromJson(Map<String, dynamic> json) => RepoSnapshot(
@@ -52,6 +65,7 @@ class RepoSnapshot {
     blobShas: (json['blobShas'] as Map<String, dynamic>? ?? {}).cast<String, String>(),
     commit: json['commit'] as String?,
     syncedAt: json['syncedAt'] == null ? null : DateTime.parse(json['syncedAt'] as String),
+    filterVersion: json['filterVersion'] as int? ?? 1,
   );
 }
 
@@ -106,13 +120,14 @@ class GitHubSync {
     'User-Agent': 'roadmap-tracker-app',
   };
 
-  Future<Map<String, dynamic>> _getJson(String url) async {
+  Future<Map<String, dynamic>> _getJson(String url, String? token) async {
     final http.Response res;
     try {
-      res = await _client.get(Uri.parse(url), headers: _headers).timeout(const Duration(seconds: 15));
+      res = await _client.get(Uri.parse(url), headers: {..._headers, if (token != null) 'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 15));
     } catch (_) {
       throw SyncException('No connection to GitHub');
     }
+    if (res.statusCode == 401) throw SyncException('GitHub token rejected. Check it in Settings.');
     if (res.statusCode == 404) throw SyncException('Repo or branch not found (is it public?)');
     if (res.statusCode == 403 || res.statusCode == 429) {
       throw SyncException('GitHub rate limit reached. Try again in a while.');
@@ -127,17 +142,18 @@ class GitHubSync {
     required String repo,
     required String branch,
     required RepoSnapshot current,
+    String? token,
   }) async {
     final api = 'https://api.github.com/repos/$repo';
-    final head = await _getJson('$api/branches/$branch');
+    final head = await _getJson('$api/branches/$branch', token);
     final commit = (head['commit'] as Map<String, dynamic>)['sha'] as String;
     final now = DateTime.now();
 
-    if (commit == current.commit) {
+    if (commit == current.commit && current.filterVersion == RepoSnapshot.currentFilterVersion) {
       return RepoSnapshot(files: current.files, blobShas: current.blobShas, commit: commit, syncedAt: now);
     }
 
-    final tree = await _getJson('$api/git/trees/$commit?recursive=1');
+    final tree = await _getJson('$api/git/trees/$commit?recursive=1', token);
     final entries = (tree['tree'] as List).cast<Map<String, dynamic>>();
     final files = <String, String>{};
     final shas = <String, String>{};

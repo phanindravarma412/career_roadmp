@@ -299,52 +299,129 @@
 9. Commit and push (the phone app syncs from GitHub) `notes/`
 
 ## Day 4
-1. Learn classes, constructors, inheritance, getters `js-ts/`
-2. Learn closures and `this` `js-ts/`
-3. Learn modules: `import` and `export` `js-ts/`
-4. Write a `Contact` class with `fromJSON` and `toJSON` `js-ts/`
+1. Learn classes: `class`, `constructor`, fields, methods, `new`, `instanceof` `js-ts/`
+   - What `new` does: makes an empty object, links it to the class's prototype, runs the constructor with `this` = that object, returns it
+   - Methods are shared by all objects (they live on the prototype); fields are copied onto each object
+2. Learn getters, setters and `static` `js-ts/`
+   - `get balance()` is read like a field: `acc.balance`, not `acc.balance()`
+   - A getter with no setter = read-only from outside
+   - `static` belongs to the class, not the object: `Contact.fromJSON(...)`
+3. Learn the 4 OOP ideas; for each, be able to write 2-3 lines from memory `js-ts/`
+   - Encapsulation: hide data, allow changes only through methods; private fields `#balance` can't be read or set from outside
+   - Inheritance: `extends`; `super(...)` must run before you use `this`; `super.method()` calls the parent's version
+   - Polymorphism: same method name, different behaviour per class (method overriding): `circle.area()` vs `rect.area()`
+   - Abstraction: the caller uses `shape.area()` without knowing the formula; JS has no `abstract` keyword, so the base method throws (TypeScript `abstract` comes on Day 6)
+   - Composition vs inheritance: "is-a" (`Circle` is a `Shape`) vs "has-a" (`Car` has an `Engine`); prefer has-a when unsure
+4. Learn prototypes: what a class really is `js-ts/`
+   - `class` is nicer syntax over functions and prototypes
+   - Lookup order for `circle.area`: the object -> `Circle.prototype` -> `Shape.prototype` -> `Object.prototype` -> `undefined`
+   - `Object.getPrototypeOf(circle) === Circle.prototype` prints `true`
+5. Learn modules: named `export` vs `export default`, `import`; ES modules vs CommonJS (`require`, `module.exports`); `"type": "module"` in `package.json` `js-ts/`
+6. Write a `Contact` class with `fromJSON` and `toJSON` `js-ts/`
    - Input: `new Contact("Ravi", "9876543210", "ravi@mail.com")`
    - Output of `contact.toJSON()`: `{ name: 'Ravi', phone: '9876543210', email: 'ravi@mail.com' }`
    - Input: `Contact.fromJSON({ name: "Sita", phone: "9123456780", email: "sita@mail.com" })`
    - Output: a `Contact` object; `result instanceof Contact` prints `true`
-5. Write a `Shape` class with `Circle` and `Rectangle` `js-ts/`
+   - `fromJSON` is `static`
+7. Write a `Shape` class with `Circle` and `Rectangle` `js-ts/`
    - Input: `new Circle(7)`, `new Rectangle(4, 5)`
    - Output: loop over `[circle, rect]` and print `Circle area: 153.94` and `Rectangle area: 20`
-   - `Shape.area()` itself should throw `Error: area() not implemented`
-6. Write a `BankAccount` class with deposit and withdraw `js-ts/`
+   - `new Shape().area()` should throw `Error: area() not implemented`
+   - Put the 3 classes in `shapes.js`, export them, and import them in `main.js`
+8. Write a `BankAccount` class with deposit and withdraw `js-ts/`
    - Input: `const acc = new BankAccount("Ravi", 1000)`
    - `acc.deposit(500)` -> balance `1500`
    - `acc.withdraw(2000)` -> prints `Error: Insufficient balance`; balance stays `1500`
    - `acc.deposit(-100)` -> prints `Error: Amount must be positive`
-7. Write 3 lines of notes and commit `notes/`
+   - Store the balance in `#balance`; read it with `get balance()`; `acc.balance = 99999` must not change it
+9. Write `js-ts/learn/04-oop.md`: each OOP idea in one line, plus which of today's classes shows it `js-ts/`
+10. Write 3 lines of notes and commit `notes/`
+
+## Day 4 redo (from the Day 4 check-in - fixes, do before Day 5)
+1. Fix `16_basic_classes.js`: rename `toJson` to `toJSON`; use `phone` instead of `phoneNumber` everywhere; print `contact2 instanceof Contact` `js-ts/`
+   - Input: `Contact.fromJSON({ name: "Sita", phone: "9123456780", email: "sita@mail.com" })`
+   - Output: `Contact { name: 'Sita', phone: '9123456780', email: 'sita@mail.com' }` (no `undefined`), then `true`
+   - `JSON.stringify(contact)` -> `{"name":"Ravi","phone":"9876543210","email":"ravi@mail.com"}`
+2. Fix `17_shapes.js`: round with `.toFixed(2)`; error message `area() not implemented` `js-ts/`
+   - Output: `Circle area: 153.94`, `Rectangle area: 20`
+3. Fix `18_bankaccount.js`: check for a positive amount before the balance in `withdraw` `js-ts/`
+   - `acc.withdraw(-50)` -> `Error: Amount must be positive` (not "Insufficient balance")
+4. Add `js-ts/programs/package.json` with `{ "type": "module" }`; run `17_shapes.js` and check the `MODULE_TYPELESS_PACKAGE_JSON` warning is gone `js-ts/`
+5. Predict, then run: strict vs sloppy mode `js-ts/`
+   - Run `18_bankaccount.js` as is: `acc.balance = 99999` fails silently
+   - Copy it to `18b_bankaccount.mjs` and run: the same line throws `TypeError: Cannot set property balance ... which has only a getter`
+   - Add `console.log(acc.#balance)` at the end: `SyntaxError` before anything prints, not even `1500`
+6. Write `js-ts/learn/04-oop.md` (Day 4 task 9), with three extra lines: `_` vs `#`; when to use `static` (does it need `this`?); strict mode is decided by where the code is written `js-ts/`
+7. Write the overdue Day 3 notes: `js-ts/learn/02-functions.md`, `02-switch.md`, `03-arrays.md` `js-ts/`
+8. Commit and push `notes/`
 
 ## Day 5
-1. Learn callbacks, promises, `async`/`await` `js-ts/`
-2. Learn `try/catch` and `setTimeout` `js-ts/`
-3. Learn the event loop basics `js-ts/`
-4. Write a fake `fetchUsers()` that waits 1 second `js-ts/`
-   - Input: none
-   - Output after about 1 second: `[ { id: 1, name: 'Ravi' }, { id: 2, name: 'Sita' } ]`
-5. Make it fail sometimes and handle the error `js-ts/`
-   - Fail about half the time (use `Math.random()`)
-   - Output on failure: `Failed: Network error`, and the program does not crash
-6. Run 3 fake calls together with `Promise.all` `js-ts/`
-   - Input: 3 fake calls that take 1, 2 and 3 seconds
-   - Output: all 3 results, then `Done in 3.0s` (about 3 seconds in total, not 6)
-7. Write 3 lines of notes and commit `notes/`
+1. Learn scope: global, function and block scope; the scope chain (an inner function can read outer variables, not the other way round) `js-ts/`
+2. Learn hoisting `js-ts/`
+   - `var` is hoisted and set to `undefined`: `console.log(x); var x = 5;` prints `undefined`
+   - `let` and `const` are hoisted but not set (temporal dead zone): the same code with `let` throws `ReferenceError`
+   - Function declarations are hoisted whole (you can call them above the line); function expressions and arrow functions are not
+3. Learn closures `js-ts/`
+   - A closure = a function plus the variables it remembers from where it was created, even after the outer function has returned
+   - Uses: private state, function factories (`makeMultiplier(2)`), `once`, memoize
+   - Classic trap: `for (var i = 0; i < 3; i++) setTimeout(() => console.log(i))` prints `3 3 3`; with `let` it prints `0 1 2`. Be able to say why
+4. Learn `this`: its value depends on how a function is called, not where it is written `js-ts/`
+   - `obj.method()` -> `this` is `obj`
+   - Plain `fn()` -> `undefined` in strict mode and inside classes
+   - `new Fn()` -> the new object
+   - `fn.call(obj, a, b)` and `fn.apply(obj, [a, b])` call it now with `this` = `obj`; `fn.bind(obj)` returns a new function to call later
+   - Arrow functions have no `this` of their own; they use the `this` of the code around them
+5. Write `makeCounter()` `js-ts/`
+   - Input: `const c = makeCounter(); c.increment(); c.increment(); c.decrement();`
+   - Output: `c.value()` -> `1`; the count can only change through these 3 functions
+   - Input: `const d = makeCounter();` -> `d.value()` -> `0` (each counter has its own count)
+6. Write `once(fn)` `js-ts/`
+   - Input: `const init = once(() => { console.log("Init"); return 42; }); init(); init();`
+   - Output: `Init` printed one time; both calls return `42`
+7. Write `memoize(fn)` `js-ts/`
+   - Input: `const fast = memoize(n => { console.log("Computing"); return n * n; }); fast(4); fast(4);`
+   - Output: `Computing` printed one time; both calls return `16`
+8. Predict, then run: losing `this` with your Day 4 `BankAccount` `js-ts/`
+   - Input: `const dep = acc.deposit; dep(100);`
+   - Output: a `TypeError` (`this` is `undefined`)
+   - Fix: `const dep = acc.deposit.bind(acc); dep(100);` -> balance goes up by `100`
+9. Write `js-ts/learn/05-scope-closures-this.md`: a hoisting table (`var` / `let` / `const` / function), closures in one line, the `this` rules `js-ts/`
+10. Write 3 lines of notes and commit `notes/`
 
 ## Day 6 (Saturday, 5 h)
-1. Set up TypeScript (`tsconfig.json`, run with `npx tsx`) `js-ts/`
-2. Learn types, interfaces, `type` vs `interface` `js-ts/`
-3. Learn union types, optional fields, enums, generics `js-ts/`
-4. Learn `unknown` vs `any` `js-ts/`
-5. Redo Day 3 exercises in TypeScript `js-ts/`
-   - Same inputs and outputs as Day 3
-   - No `any`; every function has typed parameters and a return type
-6. Redo Day 4 exercises in TypeScript `js-ts/`
+1. Learn callbacks, promises, `async`/`await` `js-ts/`
+   - Promise states: pending, fulfilled, rejected; `.then`, `.catch`, `.finally`
+   - `await` pauses only its own `async` function, not the whole program
+   - Wrap a callback function in `new Promise((resolve, reject) => ...)` to make it awaitable
+2. Learn `try/catch/finally` with `await`, and `setTimeout` `js-ts/`
+3. Learn the event loop `js-ts/`
+   - Call stack, timers handled outside JS, microtask queue (promises), macrotask queue (`setTimeout`)
+   - Every waiting microtask runs before the next macrotask
+   - Predict: `console.log(1); setTimeout(() => console.log(2)); Promise.resolve().then(() => console.log(3)); console.log(4);` -> `1 4 3 2`
+4. Learn `Promise.all`, `allSettled`, `race`, `any`: what each returns, and what happens when one promise fails `js-ts/`
+5. Write a fake `fetchUsers()` that waits 1 second `js-ts/`
+   - Input: none
+   - Output after about 1 second: `[ { id: 1, name: 'Ravi' }, { id: 2, name: 'Sita' } ]`
+6. Make it fail sometimes and handle the error `js-ts/`
+   - Fail about half the time (use `Math.random()`)
+   - Output on failure: `Failed: Network error`, and the program does not crash
+7. Run 3 fake calls together `js-ts/`
+   - Input: 3 fake calls that take 1, 2 and 3 seconds
+   - Output with `Promise.all`: all 3 results, then `Done in 3.0s` (about 3 seconds in total, not 6)
+   - Then make the 2nd call fail and use `Promise.allSettled`: print each `{ status, value }` or `{ status, reason }`
+8. Set up TypeScript (`tsconfig.json`, run with `npx tsx`) `js-ts/`
+9. Learn TypeScript types `js-ts/`
+   - Basic types, interfaces, `type` vs `interface`
+   - Union types, optional fields, enums, generics, `unknown` vs `any`
+   - Narrowing: check a union with `typeof`, `in` or `instanceof` before using it
+   - Utility types: `Partial`, `Required`, `Pick`, `Omit`, `Record`, `Readonly`
+   - `keyof` and `typeof` on types
+10. Redo Day 4 exercises in TypeScript `js-ts/`
    - Same inputs and outputs as Day 4
    - `Shape` becomes an `abstract class`; `new Shape()` should give a compile error
-7. Write 3 lines of notes and commit `notes/`
+   - Use `private` and `readonly`; know the difference: `private` is checked only when compiling, `#` is private at run time too
+   - Write `interface Account { deposit(amount: number): void }` and `class BankAccount implements Account`
+11. Write 3 lines of notes and commit `notes/`
 
 ## Day 7 (Sunday, 5 h)
 1. Learn Node basics: `npm`, `package.json`, scripts `js-ts/`
@@ -352,10 +429,18 @@
 3. Write a script that reads `contacts.json` and prints a summary `js-ts/`
    - Input: create `contacts.json` yourself with 5 contacts (`name`, `phone`, `city`); leave one `phone` empty; 3 in Hyderabad, 2 in Bangalore
    - Output, 3 lines: `Total contacts: 5` / `By city: Hyderabad 3, Bangalore 2` / `Missing phone: 1`
-4. Write a JS/TS cheatsheet from memory, then check it `notes/`
-5. Test: FizzBuzz, word count and `Contact` class in TypeScript in 30 minutes `js-ts/`
+4. Redo Day 3 exercises in TypeScript `js-ts/`
+   - Same inputs and outputs as Day 3
+   - No `any`; every function has typed parameters and a return type
+5. Learn copying and safe access `js-ts/`
+   - Spread and `Object.assign` copy one level only; nested objects are still shared
+   - `structuredClone(obj)` makes a deep copy
+   - `?.` stops at `null`/`undefined` instead of throwing
+   - `??` falls back only on `null`/`undefined`: `0 ?? 5` is `0`, but `0 || 5` is `5`
+6. Write a JS/TS cheatsheet from memory, then check it; include Days 4-6: OOP, scope, closures, `this`, event loop `notes/`
+7. Test: FizzBuzz, word count and `Contact` class in TypeScript in 30 minutes `js-ts/`
    - Same inputs and outputs as Days 2-4
-6. Write 3 lines of notes and commit `notes/`
+8. Write 3 lines of notes and commit `notes/`
 
 ---
 

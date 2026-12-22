@@ -17,7 +17,7 @@ void main() {
       expect(numbers, List.generate(99, (i) => i));
       expect(plan.dayById['d2redo'], isNotNull);
       expect(plan.days.last.isFinal, isTrue);
-      expect(plan.countedDays.length, 100); // 0..98 + Day 2 redo
+      expect(plan.countedDays.length, 102); // 0..98 + Day 2, 3 and 4 redo
     });
 
     test('groups days into setup, F1, F2, 1-12 and job search', () {
@@ -117,7 +117,7 @@ void main() {
         last = await state.toggle(t);
       }
       expect(last!.completedDay, day3);
-      expect(state.currentDay.id, 'd4');
+      expect(state.currentDay.id, 'd3redo');
       expect(state.streak, 1);
       expect(state.tasksToday, day3.tasks.length);
     });
