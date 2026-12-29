@@ -1,16 +1,7 @@
 function groupNames(arr){
-    // const resultMap = new Map();
-    // for(let i=0; i<arr.length; i++){
-    //     if(resultMap.has(arr[i][0])){
-    //         resultMap.set(arr[i][0], [...resultMap.get(arr[i][0]), arr[i]]);
-    //     }else{
-    //         resultMap.set(arr[i][0], [arr[i]]);
-    //     }
-    // }
-
-    // console.log(resultMap);
 
     return arr.reduce((acc, userName) => {
+        console.log(`Internation - ${JSON.stringify(acc, null, 2)} and ${userName}`);
         const firstLetter = userName[0];
         if(!acc[firstLetter]){
             acc[firstLetter] = [];
@@ -21,7 +12,7 @@ function groupNames(arr){
     }, {})
 }
 
-groupNames(["Ravi", "Rahul", "Anil", "Arjun", "Sita"]);
+console.log(groupNames(["Ravi", "Rahul", "Anil", "Arjun", "Sita"]));
 
 
 

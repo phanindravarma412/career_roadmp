@@ -4,4 +4,3 @@ function readAge(json: string): number {
 }
 
 const age = readAge('{"age": "twenty"}');
-console.log(age.toFixed(1));
