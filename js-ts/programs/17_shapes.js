@@ -9,7 +9,6 @@ export class Circle extends Shape{
         super();
         this.radius = radius;
     }
-
     area(){
         return Math.PI * this.radius * this.radius;
     }
@@ -21,7 +20,6 @@ export class Rectangle extends Shape{
         this.length = length;
         this.width = width;
     }
-
     area(){
         return (this.length * this.width).toFixed(2);
     }
