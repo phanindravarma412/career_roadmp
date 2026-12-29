@@ -25,7 +25,7 @@ class BankAccount implements Account{
 
     withdraw(amount: number): void{
         if(amount <= 0){
-            console.log('Amount must be positive');
+            console.log('Error: Amount must be positive');
             return;
         }
         if(amount > 0 && amount <= this.#balance){

@@ -229,3 +229,23 @@ console.log(city);      // ReferenceError: no variable named city was declared
 - Swap: `[a, b] = [b, a];`
 - Spread `{ ...obj }` is a **shallow** copy: top-level values are copied, nested objects are shared. Deep copy: `structuredClone(obj)`.
 - Chaining order matters: filter first, then transform. If you `map` to amounts first, fields like `status` are gone.
+
+### Rejecting a promise (Day 6)
+
+```js
+setTimeout(() => { throw new Error("Invalid id"); }, 1000);          // nobody catches it: the program crashes
+setTimeout(() => { reject(new Error("Invalid id")); }, 1000);        // `await` throws it, `catch` gets it
+```
+
+- Inside a callback, use `reject`, not `throw`.
+- Reject with `new Error(...)`, not plain text: `error.message` is `undefined` on a string.
+- With `allSettled`, print `result.reason.message`. `result.reason` alone prints `Error: Server down`.
+
+### Event loop order (Day 6)
+
+Current code -> **all** microtasks (promises) -> one macrotask (`setTimeout`), then microtasks again.
+
+### `SyntaxError` vs `TypeError` timing (Days 4-6)
+
+- `SyntaxError` (`acc.#balance` outside the class): found while reading the file, so nothing runs.
+- `TypeError` (`user.sayHello()` when it doesn't exist): found while running, so earlier lines still print.
