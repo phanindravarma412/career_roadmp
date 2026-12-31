@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/plan.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/lesson_blocks.dart';
 import '../widgets/markdown_view.dart';
 
 /// The "How to prepare" sections of the plan, readable on the phone.
@@ -67,7 +68,7 @@ class GuideDetailScreen extends StatelessWidget {
       appBar: AppBar(title: Text(guide.title)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [MarkdownView(markdown: guide.lines.join('\n'))],
+        children: [LessonContent(guide.lines)],
       ),
     );
   }

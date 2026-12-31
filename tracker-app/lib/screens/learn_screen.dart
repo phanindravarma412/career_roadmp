@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/notes.dart';
 import '../state/app_state.dart';
-import '../widgets/markdown_view.dart';
 import '../widgets/sync_status.dart';
 import 'guides_screen.dart';
+import 'note_screen.dart';
 
 /// Notes from `<subject>/learn/*.md`, grouped by subject, plus the guides.
 class LearnScreen extends StatelessWidget {
@@ -114,90 +114,6 @@ class _NoteCard extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One note, with a contents list to jump between sections and A-/A+.
-class NoteScreen extends StatefulWidget {
-  const NoteScreen({super.key, required this.note});
-  final NoteDoc note;
-
-  @override
-  State<NoteScreen> createState() => _NoteScreenState();
-}
-
-class _NoteScreenState extends State<NoteScreen> {
-  late final List<String> _sections = widget.note.sections;
-  late final List<GlobalKey> _keys = [for (final _ in _sections) GlobalKey()];
-
-  void _jump(int i) {
-    final ctx = _keys[i].currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
-    }
-  }
-
-  void _showContents() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (var i = 0; i < _sections.length; i++)
-              ListTile(
-                dense: true,
-                leading: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                title: Text(_sections[i].replaceAll('`', '')),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _jump(i);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final scale = state.notesTextScale;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.note.title.replaceFirst(RegExp(r'^Day \d+\s*[-:]\s*'), ''),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Smaller text',
-            icon: const Icon(Icons.text_decrease_rounded),
-            onPressed: scale <= 0.8 ? null : () => state.setNotesTextScale(scale - 0.1),
-          ),
-          IconButton(
-            tooltip: 'Larger text',
-            icon: const Icon(Icons.text_increase_rounded),
-            onPressed: scale >= 1.6 ? null : () => state.setNotesTextScale(scale + 0.1),
-          ),
-          if (_sections.isNotEmpty)
-            IconButton(tooltip: 'Contents', icon: const Icon(Icons.toc_rounded), onPressed: _showContents),
-        ],
-      ),
-      body: MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-        // Not a lazy ListView: every section must be built for the jump list.
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-          child: MarkdownView(markdown: widget.note.body, skipFirstHeading: true, notes: true, sectionKeys: _keys),
         ),
       ),
     );

@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:roadmap_tracker/main.dart';
+import 'package:roadmap_tracker/models/notes.dart';
 import 'package:roadmap_tracker/models/plan.dart';
 import 'package:roadmap_tracker/models/progress_log.dart';
 import 'package:roadmap_tracker/screens/learn_screen.dart';
+import 'package:roadmap_tracker/screens/note_screen.dart';
 import 'package:roadmap_tracker/screens/progress_screen.dart';
 import 'package:roadmap_tracker/services/repo_sync.dart';
 import 'package:roadmap_tracker/state/app_state.dart';
@@ -192,32 +194,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Classes and new', findRichText: true), findsOneWidget);
 
-    // Contents sheet jumps to the mistakes section, which sits in a callout.
+    // Contents sheet jumps straight to a step.
     await tester.tap(find.byTooltip('Contents'));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('My mistakes (Day 4 and 5 check-ins)')));
     await tester.pumpAndSettle();
-    expect(find.text('My mistakes (Day 4 and 5 check-ins)', findRichText: true).hitTestable(), findsOneWidget);
+    expect(find.text('My mistakes (Day 4 and 5 check-ins)').hitTestable(), findsOneWidget);
+    expect(find.text('Watch out'), findsOneWidget);
 
     // Bigger text is remembered.
     await tester.tap(find.byTooltip('Larger text'));
     await tester.pumpAndSettle();
     expect(state.notesTextScale, closeTo(1.1, 0.001));
+  });
 
-    // Every note renders without layout errors, tables and code included.
-    for (final title in ['Variables, types, operators', 'Scope, hoisting, closures, this', 'Arrays, objects, Map, Set, destructuring, spread']) {
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      final list = find.descendant(of: find.byType(LearnScreen), matching: find.byType(Scrollable)).first;
-      await tester.drag(list, const Offset(0, 3000));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text(title), 200, scrollable: list);
-      await tester.ensureVisible(find.text(title));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(title));
-      await tester.pumpAndSettle();
-      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -8000));
-      await tester.pumpAndSettle();
+  testWidgets('every step of every note renders, at the largest text size too', (tester) async {
+    phone(tester);
+    final state = await makeState(onboarded: true);
+    for (final scale in [1.0, 1.6]) {
+      await state.setNotesTextScale(scale);
+      for (final note in NoteDoc.grouped(state.learnNotes).values.expand((n) => n)) {
+        await tester.pumpWidget(
+          AppScope(state: state, child: MaterialApp(home: NoteScreen(key: ValueKey('$scale ${note.path}'), note: note))),
+        );
+        for (var step = 1; step <= note.lessons.length; step++) {
+          await tester.tap(find.byKey(const ValueKey('lesson-next')));
+          await tester.pumpAndSettle();
+          expect(find.text('Step $step of ${note.lessons.length}'), findsOneWidget);
+        }
+        expect(find.text('Finish'), findsOneWidget);
+      }
     }
+  });
+
+  testWidgets('a question step hides its answer until asked', (tester) async {
+    phone(tester);
+    final state = await makeState(onboarded: true);
+    final note = NoteDoc.parse('js-ts/learn/08-q.md', """
+# Questions
+
+## 1. Defaults
+
+**Question:** what does each give?
+
+```js
+console.log(0 ?? 5); // zero
+```
+
+**Answer:** only one keeps zero.
+
+| Code | Result |
+|---|---|
+| `0 \\|\\| 5` | `5` |
+
+## My mistakes
+
+- **Throttle:** mixed it up with debounce.
+""");
+    expect(note.lessons.map((l) => l.kind), [LessonKind.question, LessonKind.mistakes]);
+    await tester.pumpWidget(AppScope(state: state, child: MaterialApp(home: NoteScreen(note: note))));
+    await tester.tap(find.text('Start lesson'));
+    await tester.pumpAndSettle();
+    expect(find.text('What does each give?', findRichText: true), findsOneWidget);
+    expect(find.text('only one keeps zero.', findRichText: true), findsNothing);
+    // The output comment would give the answer away.
+    expect(find.textContaining('// zero', findRichText: true), findsNothing);
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('// zero', findRichText: true), findsOneWidget);
+    expect(find.text('only one keeps zero.', findRichText: true), findsOneWidget);
+    // An escaped pipe stays inside its cell.
+    expect(find.text('0 || 5', findRichText: true), findsOneWidget);
   });
 }

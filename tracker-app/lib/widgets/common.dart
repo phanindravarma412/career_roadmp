@@ -7,11 +7,14 @@ import '../models/plan.dart';
 /// Renders the small subset of inline markdown the plan uses:
 /// `code`, **bold** and ~~strike~~.
 class RichLine extends StatelessWidget {
-  const RichLine(this.text, {super.key, this.style, this.maxLines});
+  const RichLine(this.text, {super.key, this.style, this.maxLines, this.codeStyle});
 
   final String text;
   final TextStyle? style;
   final int? maxLines;
+
+  /// Overrides the default grey look of inline `code`.
+  final TextStyle? codeStyle;
 
   static final _re = RegExp(r'(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\[[^\]]+\]\([^)]+\))');
 
@@ -33,7 +36,7 @@ class RichLine extends StatelessWidget {
               fontSize: (base.fontSize ?? 14) * 0.92,
               backgroundColor: scheme.surfaceContainerHighest,
               color: scheme.onSurface,
-            ),
+            ).merge(codeStyle),
           ),
         );
       } else if (token.startsWith('[')) {
