@@ -12,8 +12,8 @@ Started 2026-12-31. 10 questions. Cover the answer, say yours out loud, then com
 | 6 | Spread copy of a nested object | Correct |
 | 7 | Event loop output order | Correct |
 | 8 | `forEach` with `async` | Correct cause, slow fix |
-| 9 | Make `getTotal` faster | To answer |
-| 10 | Coming next | - |
+| 9 | Make `getTotal` faster | Correct, times not given |
+| 10 | Finding a memory leak | Did not know: learn |
 
 ## 1. What does `this` point to?
 
@@ -211,14 +211,63 @@ for (const id of ids) {
 
 The code after `await` does not join the microtask queue straight away. It joins only when the `fetchPrice` promise settles.
 
-## 9. Make it faster (to answer)
+## 9. Make it faster
 
 **Question:** there are 50 ids and each `fetchPrice` takes about 200 ms. Roughly how long does the `for...of` version take, and how would you make it faster? The prices don't depend on each other.
 
-**Answer:** not answered yet. This gets filled in after I try it.
+**Answer:** the calls are independent, so run them at the same time. `Promise.all` on all 50 is fastest but sends 50 requests at once. Reusing `runWithLimit` from question 3 keeps the load under control:
+
+```js
+async function getTotal(ids) {
+  const tasks = ids.map((id) => () => fetchPrice(id));
+  const prices = await runWithLimit(tasks, 5);
+  return prices.reduce((total, price) => total + price, 0);
+}
+```
+
+| Version | Requests at once | Rough time |
+|---|---|---|
+| `for...of` with `await` | 1 | 50 x 200 ms = 10 s |
+| `runWithLimit(tasks, 5)` | 5 | 10 x 200 ms = 2 s |
+| `Promise.all` | 50 | 200 ms, if the server copes |
+
+`() => fetchPrice(id)` matters: it is a function that starts the call later. Writing `fetchPrice(id)` directly would start all 50 at once.
+
+## 10. The app gets slower the longer it is open
+
+**Question:** a single-page React app slows down over time and a refresh fixes it. What code could cause a memory leak, and how do you find it?
+
+**Answer:** JavaScript frees memory only when nothing points to it any more. A leak is something you no longer need that is still being held. Like a hotel guest who left without checking out: the room stays blocked.
+
+| Cause | Fix |
+|---|---|
+| `setInterval` never cleared | `clearInterval` |
+| Listener on `window` or `document` never removed | `removeEventListener` with the same function |
+| WebSocket or subscription left open | Close or unsubscribe |
+| Global array, object or `Map` cache that only grows | Set a maximum size, or delete old entries |
+| Variable still holding a removed DOM element | Set it to `null` |
+
+In React, the usual cause is a `useEffect` with no cleanup:
+
+```js
+useEffect(() => {
+  const id = setInterval(refreshPrices, 5000);
+  return () => clearInterval(id); // runs when the component unmounts
+}, []);
+```
+
+Without the `return`, every visit to the screen adds one more timer that never stops.
+
+**How to find it:**
+
+1. Open Chrome DevTools, **Memory** tab, and take a heap snapshot.
+2. Repeat the suspect action several times, such as opening and closing one screen.
+3. Take a second snapshot and choose **Comparison**.
+4. Look for objects whose count keeps growing. **Retainers** shows what is still holding them.
 
 ## My mistakes
 
+- **Memory leaks:** I had no answer. Learn the five causes and the snapshot steps.
 - **Throttle:** I described it as a delay before the call. That is debounce. Throttle keeps running during the events, at most once per wait time.
 - **`runWithLimit`, second version:** my `try/catch` swallowed the error, so the promise never rejected, and a failed task looked like a normal result.
 - **`this`:** I said "there is no name in the lexical scope". `this.name` is not a variable lookup; first say what `this` is.
