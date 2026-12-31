@@ -13,6 +13,7 @@ function wordCount(input){
    return resultMap;
 }
 
+
 const result = wordCount("the cat and the hat");
 
 console.log(result);
