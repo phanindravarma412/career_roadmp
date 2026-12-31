@@ -1,6 +1,6 @@
-# JS mock interview questions
+# Mock 1 - JavaScript
 
-From the mock interview on 2026-12-31. Cover the answer, say yours out loud, then compare.
+Started 2026-12-31. 10 questions. Cover the answer, say yours out loud, then compare.
 
 | # | Question | Result |
 |---|---|---|
@@ -13,6 +13,7 @@ From the mock interview on 2026-12-31. Cover the answer, say yours out loud, the
 | 7 | Event loop output order | Correct |
 | 8 | `forEach` with `async` | Correct cause, slow fix |
 | 9 | Make `getTotal` faster | To answer |
+| 10 | Coming next | - |
 
 ## 1. What does `this` point to?
 
