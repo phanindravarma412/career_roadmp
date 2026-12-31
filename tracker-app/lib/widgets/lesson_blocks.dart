@@ -91,7 +91,7 @@ class _LessonSectionBodyState extends State<LessonSectionBody> {
         ),
         const SizedBox(height: 10),
         if (_shown)
-          _Answer([lines[answer].replaceFirst('**Answer:**', '').trim(), ...lines.sublist(answer + 1)])
+          _Answer([_capital(lines[answer].replaceFirst('**Answer:**', '').trim()), ...lines.sublist(answer + 1)])
         else
           _AnswerPrompt(onShow: () => setState(() => _shown = true)),
       ],

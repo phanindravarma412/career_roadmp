@@ -256,13 +256,13 @@ console.log(0 ?? 5); // zero
     await tester.tap(find.text('Start lesson'));
     await tester.pumpAndSettle();
     expect(find.text('What does each give?', findRichText: true), findsOneWidget);
-    expect(find.text('only one keeps zero.', findRichText: true), findsNothing);
+    expect(find.text('Only one keeps zero.', findRichText: true), findsNothing);
     // The output comment would give the answer away.
     expect(find.textContaining('// zero', findRichText: true), findsNothing);
     await tester.tap(find.text('Show answer'));
     await tester.pumpAndSettle();
     expect(find.textContaining('// zero', findRichText: true), findsOneWidget);
-    expect(find.text('only one keeps zero.', findRichText: true), findsOneWidget);
+    expect(find.text('Only one keeps zero.', findRichText: true), findsOneWidget);
     // An escaped pipe stays inside its cell.
     expect(find.text('0 || 5', findRichText: true), findsOneWidget);
   });
